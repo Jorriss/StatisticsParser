@@ -227,7 +227,7 @@ describe('UI Module', () => {
                 buttoncopyresultmessage: 'Copied!'
             });
 
-            expect(ClipboardJS).toHaveBeenCalledWith('#copyResultButton');
+            expect(ClipboardJS).toHaveBeenCalledWith('#copyResultButton', { target: expect.any(Function) });
             expect(mockClipboardOn).toHaveBeenCalledWith('success', expect.any(Function));
             expect(mockClipboardOn).toHaveBeenCalledWith('error', expect.any(Function));
         });

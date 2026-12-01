@@ -40,7 +40,10 @@ vi.mock('../assets/js/modules/ui.js', () => ({
     clearResult: vi.fn(),
     clearResultElement: vi.fn(),
     includeExample: vi.fn(),
-    toggleCheckmark: vi.fn()
+    toggleCheckmark: vi.fn(),
+    getCopyTarget: vi.fn(),
+    restoreCopyTarget: vi.fn(),
+    updateTempTableNameChecks: vi.fn()
 }));
 
 describe('initalizeDocument', () => {
@@ -151,7 +154,7 @@ describe('initalizeDocument', () => {
         await initalizeDocument();
 
         const { default: ClipboardJS } = await import('clipboard');
-        expect(ClipboardJS).toHaveBeenCalledWith('#copyResultButton');
+        expect(ClipboardJS).toHaveBeenCalledWith('#copyResultButton', { target: expect.any(Function) });
     });
 
     it('should set up clipboard success handler correctly', async () => {

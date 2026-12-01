@@ -1,7 +1,17 @@
 // Import dependencies
 import { DateTime, Duration } from 'luxon';
-import DataTable from 'datatables.net-dt';
+import DataTable from 'datatables.net-bs5';
 import { rowEnum, columnIOEnum } from './parser.js';
+
+// English text used when a language file does not have the key yet
+const defaultLangText = {
+    total: 'Total',
+    summaryrownotadded: 'Summary row detected. Row not added to total.'
+};
+
+function getLangText(lang, key) {
+    return (lang && lang[key]) || defaultLangText[key];
+}
 
 // Display functionality
 function formatNumber(value, langvalue = 'en') {
@@ -46,6 +56,70 @@ function formatExtendedTimestamp(text, locale = 'en') {
     }
 }
 
+// How temp table names are shown. These match the Temp Table Names option in
+// the Statistics Parser SSMS extension (BrentOzarULTD/StatisticsParserExtension).
+export const tempTableNameModes = {
+    QueryName: 'queryName',     // '#Dealers' (default)
+    Shorten: 'shorten',         // '#Dealers__…__0000000E8D92'
+    DoNotChange: 'doNotChange'  // the raw name
+};
+
+// SQL Server pads local temp table names with underscores up to 128
+// characters and adds a 12 character hex suffix, e.g.
+// '#Dealers_____..._____0000000E8D92'.
+const tempTableGeneratedSuffixRegex = /_+[0-9A-Fa-f]{12}$/;
+const longUnderscoreRunRegex = /_{7,}/g;
+
+function isLocalTempTable(name) {
+    return name.startsWith('#') && !name.startsWith('##');
+}
+
+// Returns the table name as it should be displayed for the given mode
+function formatTableName(name, mode = tempTableNameModes.QueryName) {
+    if (typeof name !== 'string' || !name.startsWith('#')) {
+        return name;
+    }
+
+    switch (mode) {
+        case tempTableNameModes.Shorten:
+            return name.replace(longUnderscoreRunRegex, '__…__');
+        case tempTableNameModes.DoNotChange:
+            return name;
+        case tempTableNameModes.QueryName:
+        default:
+            // Global (##) temp tables are not padded by SQL Server
+            return isLocalTempTable(name) ? name.replace(tempTableGeneratedSuffixRegex, '') : name;
+    }
+}
+
+// DataTables writes rendered cell values with innerHTML, so text that comes
+// from the pasted input (or the ?data= URL parameter) must be escaped.
+function escapeHtml(text) {
+    if (text === null || text === undefined) {
+        return '';
+    }
+
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function createTableNameRenderer(mode) {
+    return (data, type) => {
+        if (type === 'display') {
+            return escapeHtml(formatTableName(data, mode));
+        }
+        if (type === 'filter') {
+            return escapeHtml(data);
+        }
+        // Sorting and type detection use the full, unescaped name
+        return data;
+    };
+}
+
 function createDataTable(tableid, data, columns, showScrollbar = false) {
     return new DataTable(`#${tableid}`, {
         data: data,
@@ -67,7 +141,7 @@ function displayInfo(text) {
     return lineOutput;
 }
 
-function displayIOTableColumns(columns, showRowNumber, lang) {
+function displayIOTableColumns(columns, showRowNumber, lang, tempTableNameMode = tempTableNameModes.QueryName) {
     let displayColumns = [];
 
     if (showRowNumber) {
@@ -89,6 +163,15 @@ function displayIOTableColumns(columns, showRowNumber, lang) {
                         data: 'table',
                         title: lang.headertable,
                         className: 'statsio-column',
+                        // Format and escape only what is shown; sorting uses the full name
+                        render: createTableNameRenderer(tempTableNameMode),
+                        createdCell: (td, cellData) => {
+                            // Keep the full name for the tooltip and for Copy Result
+                            if (formatTableName(cellData, tempTableNameMode) !== cellData) {
+                                td.title = cellData;
+                                td.dataset.fullName = cellData;
+                            }
+                        },
                         orderable: true
                     }
                 );
@@ -266,7 +349,7 @@ function displayIOTableFooter(total, columns, showRowNumber, lang) {
     for (let i = 0; i < columns.length; i++) {
         switch (columns[i]) {
             case columnIOEnum.Table:
-                footerData.push({ text: 'Total', className: 'statsio-footer-column' });
+                footerData.push({ text: getLangText(lang, 'total'), className: 'statsio-footer-column' });
                 break;
             case columnIOEnum.Scan:
                 footerData.push({ text: formatNumber(total.scan, lang.langvalue), className: 'statsio-footer-column statsio-column-large statsio-column-right' });
@@ -434,7 +517,7 @@ function displayTimeTable(data, lang) {
         const td = document.createElement('td');
         td.className = 'statsio-footer-column';
         td.colSpan = 3;  // or 3 for time tables
-        td.textContent = 'Summary row detectd. Row not added to total.';
+        td.textContent = getLangText(lang, 'summaryrownotadded');
         footerRow.appendChild(td);
     
         tfoot.appendChild(footerRow);
@@ -614,7 +697,7 @@ function displayTimeTotalTable(executiondata, compiledata, lang) {
     
     // Create and append footer cells
     const footerCells = [
-        { text: 'Total', className: 'statsio-total statsio-column-timetype' },
+        { text: getLangText(lang, 'total'), className: 'statsio-total statsio-column-timetype' },
         { text: formatMs(cpuTotal), className: 'statsio-total statsio-column-right' },
         { text: formatMs(elapsedTotal), className: 'statsio-total statsio-column-right' }
     ];
@@ -632,7 +715,7 @@ function displayTimeTotalTable(executiondata, compiledata, lang) {
     return table;
 }
 
-export function displayParsedData(parsedData, showScrollbar, lang) {
+export function displayParsedData(parsedData, showScrollbar, lang, tempTableNameMode = tempTableNameModes.QueryName) {
     let outputElement = document.getElementById('result');
 
     for (let i = 0; i < parsedData.data.length; i++) {
@@ -640,7 +723,7 @@ export function displayParsedData(parsedData, showScrollbar, lang) {
 
         switch (rowData.rowtype) {
             case rowEnum.IO:
-                let columns = displayIOTableColumns(rowData.columns, true, lang);
+                let columns = displayIOTableColumns(rowData.columns, true, lang, tempTableNameMode);
                 let table = displayIOTable(rowData, columns, lang);
                 outputElement.appendChild(table);
                 createDataTable(rowData.tableid, rowData.data, columns, showScrollbar);
@@ -672,10 +755,16 @@ export function displayParsedData(parsedData, showScrollbar, lang) {
     outputElement.appendChild(displayTotalsHeader(lang));
 
     if (parsedData.tablecount > 0) { 
-        let totalsColumns = displayIOTableColumns(parsedData.total.iototal.columns, false, lang);
+        let totalsColumns = displayIOTableColumns(parsedData.total.iototal.columns, false, lang, tempTableNameMode);
         outputElement.appendChild(displayIOTotalTable(parsedData.total.iototal, totalsColumns, lang));
         outputElement.appendChild(document.createElement('br'));
         createDataTable(parsedData.total.iototal.tableid, parsedData.total.iototal.data, totalsColumns, showScrollbar);
     }
     outputElement.appendChild(displayTimeTotalTable(parsedData.total.executiontotal, parsedData.total.compiletotal, lang));
-} 
+}
+
+// Export internal functions for testing
+export const __test__ = {
+    formatTableName,
+    displayIOTableColumns
+}; 

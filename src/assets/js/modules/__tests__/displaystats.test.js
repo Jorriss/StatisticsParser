@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { displayParsedData } from '../displaystats.js';
+import { displayParsedData, __test__ } from '../displaystats.js';
 import { rowEnum, columnIOEnum } from '../parser.js';
-import DataTable from 'datatables.net-dt';
+import DataTable from 'datatables.net-bs5';
 
 // Mock DataTable - must use function (not arrow) for constructor
-vi.mock('datatables.net-dt', () => {
+vi.mock('datatables.net-bs5', () => {
     const mockDestroy = vi.fn();
     const mockDataTable = vi.fn().mockImplementation(function() {
         return { destroy: mockDestroy };
@@ -449,3 +449,87 @@ describe('displayParsedData', () => {
         }
     }
 }) 
+
+describe('formatTableName', () => {
+    const { formatTableName, displayIOTableColumns } = __test__;
+    const padding = '_'.repeat(108);
+    const dealers = `#Dealers${padding}0000000E8D92`;
+
+    describe('query names (default)', () => {
+        it('should strip the generated padding and suffix', () => {
+            expect(formatTableName(dealers)).toBe('#Dealers');
+            expect(formatTableName(dealers, 'queryName')).toBe('#Dealers');
+            expect(formatTableName(`#Orders${padding}0000000001DC`, 'queryName')).toBe('#Orders');
+        });
+
+        it('should keep underscores that are part of the name', () => {
+            expect(formatTableName('#Foo_123_____000000000157', 'queryName')).toBe('#Foo_123');
+        });
+
+        it('should leave other table names unchanged', () => {
+            expect(formatTableName('Worktable', 'queryName')).toBe('Worktable');
+            expect(formatTableName('dbo.Sales_Order', 'queryName')).toBe('dbo.Sales_Order');
+            expect(formatTableName('Orders_____000000000157', 'queryName')).toBe('Orders_____000000000157');
+            expect(formatTableName('#Temp', 'queryName')).toBe('#Temp');
+            expect(formatTableName('#Foo_____123', 'queryName')).toBe('#Foo_____123');
+            expect(formatTableName('##GlobalTemp_____000000000157', 'queryName')).toBe('##GlobalTemp_____000000000157');
+            expect(formatTableName(undefined, 'queryName')).toBe(undefined);
+        });
+    });
+
+    describe('shorten names', () => {
+        it('should collapse runs of 7 or more underscores in temp table names', () => {
+            expect(formatTableName(dealers, 'shorten')).toBe('#Dealers__…__0000000E8D92');
+            expect(formatTableName('#a_______b', 'shorten')).toBe('#a__…__b');
+            expect(formatTableName('#a_______b_______c', 'shorten')).toBe('#a__…__b__…__c');
+        });
+
+        it('should leave shorter runs and non-temp tables unchanged', () => {
+            expect(formatTableName('#a______b', 'shorten')).toBe('#a______b');
+            expect(formatTableName(`Orders${'_'.repeat(50)}X`, 'shorten')).toBe(`Orders${'_'.repeat(50)}X`);
+        });
+    });
+
+    describe('do not change names', () => {
+        it('should return the raw name', () => {
+            expect(formatTableName(dealers, 'doNotChange')).toBe(dealers);
+        });
+    });
+
+    describe('table column', () => {
+        function getTableColumn(mode) {
+            const columns = displayIOTableColumns([columnIOEnum.Table], false, { headertable: 'Table' }, mode);
+            return columns.find(c => c.data === 'table');
+        }
+
+        it('should format only for display and sort by the full name', () => {
+            const tableColumn = getTableColumn('queryName');
+
+            expect(tableColumn.render(dealers, 'display')).toBe('#Dealers');
+            expect(tableColumn.render(dealers, 'sort')).toBe(dealers);
+            expect(getTableColumn('shorten').render(dealers, 'display')).toBe('#Dealers__…__0000000E8D92');
+            expect(getTableColumn('doNotChange').render(dealers, 'display')).toBe(dealers);
+        });
+
+        it('should keep the full name for the tooltip and Copy Result when the name changes', () => {
+            const tableColumn = getTableColumn('queryName');
+
+            const td = { title: '', dataset: {} };
+            tableColumn.createdCell(td, dealers);
+            expect(td.title).toBe(dealers);
+            expect(td.dataset.fullName).toBe(dealers);
+
+            const shortTd = { title: '', dataset: {} };
+            tableColumn.createdCell(shortTd, 'Worktable');
+            expect(shortTd.title).toBe('');
+            expect(shortTd.dataset.fullName).toBeUndefined();
+        });
+
+        it('should not add a tooltip when names are not changed', () => {
+            const td = { title: '', dataset: {} };
+            getTableColumn('doNotChange').createdCell(td, dealers);
+            expect(td.title).toBe('');
+            expect(td.dataset.fullName).toBeUndefined();
+        });
+    });
+});

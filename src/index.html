@@ -47,6 +47,7 @@
                             <li><a class="dropdown-item" href="#" data-lang="en">English</a></li>
                             <li><a class="dropdown-item" href="#" data-lang="es">Spanish</a></li>
                             <li><a class="dropdown-item" href="#" data-lang="it">Italian</a></li>
+                            <li><a class="dropdown-item" href="#" data-lang="pt-br">Portuguese (Brazil)</a></li>
                         </ul>
                     </li>
                 </ul>
@@ -94,6 +95,20 @@
                         <li><a class="dropdown-item" href="#" onclick="includeExample(true, window.langText);">
                             <span id="exampleOptionCheck" style="display:none" class="bi bi-check"></span>
                             <span id="exampleText">Show Example Statistics IO Output</span>
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header" id="tempTableNamesText">Temp Table Names</h6></li>
+                        <li><a class="dropdown-item" href="#" data-temp-table-names="queryName">
+                            <span style="display:none" class="bi bi-check"></span>
+                            <span id="tempTableNamesQueryText">Query names</span>
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-temp-table-names="shorten">
+                            <span style="display:none" class="bi bi-check"></span>
+                            <span id="tempTableNamesShortenText">Shorten names</span>
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-temp-table-names="doNotChange">
+                            <span style="display:none" class="bi bi-check"></span>
+                            <span id="tempTableNamesNoChangeText">Do not change names</span>
                         </a></li>
                     </ul>
                 </div>
