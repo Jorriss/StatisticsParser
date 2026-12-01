@@ -21,7 +21,6 @@
     "clipboard": "^2.0.11",
     "datatables.net": "^2.3.7",
     "datatables.net-bs5": "^2.3.7",
-    "datatables.net-dt": "^2.3.7",
     "luxon": "^3.7.2"
   },
   "devDependencies": {

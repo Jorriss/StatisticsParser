@@ -1,6 +1,6 @@
 // Import dependencies
 import { DateTime, Duration } from 'luxon';
-import DataTable from 'datatables.net-dt';
+import DataTable from 'datatables.net-bs5';
 import { rowEnum, columnIOEnum } from './parser.js';
 
 // Display functionality

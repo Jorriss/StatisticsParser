@@ -47,12 +47,10 @@ export default defineConfig(({ command }) => ({
   },
   optimizeDeps: {
     include: [
-      'jquery',
       'bootstrap',
       'bootstrap-icons',
       'datatables.net',
       'datatables.net-bs5',
-      'datatables.net-dt',
       'luxon',
       'clipboard'
     ]
