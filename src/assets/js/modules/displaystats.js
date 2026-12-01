@@ -70,6 +70,32 @@ function shortenTableName(name) {
     return match ? `${match[1]}___...___${match[2]}` : name;
 }
 
+// DataTables writes rendered cell values with innerHTML, so text that comes
+// from the pasted input (or the ?data= URL parameter) must be escaped.
+function escapeHtml(text) {
+    if (text === null || text === undefined) {
+        return '';
+    }
+
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function renderTableName(data, type) {
+    if (type === 'display') {
+        return escapeHtml(shortenTableName(data));
+    }
+    if (type === 'filter') {
+        return escapeHtml(data);
+    }
+    // Sorting and type detection use the full, unescaped name
+    return data;
+}
+
 function createDataTable(tableid, data, columns, showScrollbar = false) {
     return new DataTable(`#${tableid}`, {
         data: data,
@@ -113,8 +139,8 @@ function displayIOTableColumns(columns, showRowNumber, lang) {
                         data: 'table',
                         title: lang.headertable,
                         className: 'statsio-column',
-                        // Shorten only what is shown; sorting uses the full name
-                        render: (data, type) => type === 'display' ? shortenTableName(data) : data,
+                        // Shorten and escape only what is shown; sorting uses the full name
+                        render: renderTableName,
                         createdCell: (td, cellData) => {
                             if (shortenTableName(cellData) !== cellData) {
                                 td.title = cellData;
