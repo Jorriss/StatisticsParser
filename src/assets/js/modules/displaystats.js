@@ -434,7 +434,7 @@ function displayTimeTable(data, lang) {
         const td = document.createElement('td');
         td.className = 'statsio-footer-column';
         td.colSpan = 3;  // or 3 for time tables
-        td.textContent = 'Summary row detectd. Row not added to total.';
+        td.textContent = 'Summary row detected. Row not added to total.';
         footerRow.appendChild(td);
     
         tfoot.appendChild(footerRow);
