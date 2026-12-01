@@ -62,6 +62,20 @@ function updateUIElements(langText) {
     if (langText.tableshavescrollbars) {
         document.getElementById("scrollbarOptionText").innerHTML = langText.tableshavescrollbars;
     }
+
+    // Temp table names option
+    const tempTableNameText = {
+        tempTableNamesText: langText.temptablenames,
+        tempTableNamesQueryText: langText.temptablenamesquery,
+        tempTableNamesShortenText: langText.temptablenamesshorten,
+        tempTableNamesNoChangeText: langText.temptablenamesnochange
+    };
+    Object.entries(tempTableNameText).forEach(([id, text]) => {
+        const element = document.getElementById(id);
+        if (element && text) {
+            element.textContent = text;
+        }
+    });
     
     // Update button texts
     if (langText.buttonclear) {

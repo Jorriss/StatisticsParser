@@ -7,6 +7,8 @@ import {
     setTableScrollbarPreference,
     getExampleTextPreference,
     setExampleTextPreference,
+    getTempTableNamePreference,
+    setTempTableNamePreference,
     clearAllPreferences,
     getAllPreferences
 } from '../storage.js';
@@ -90,6 +92,33 @@ describe('Storage Module', () => {
         it('should set table scrollbar preference', () => {
             setTableScrollbarPreference(true);
             expect(mockLocalStorage.setItem).toHaveBeenCalledWith('tableScrollbar', 'true');
+        });
+    });
+
+    describe('Temp Table Name Preferences', () => {
+        it('should default to query names', () => {
+            mockLocalStorage.getItem.mockReturnValue(null);
+            expect(getTempTableNamePreference()).toBe('queryName');
+            expect(mockLocalStorage.getItem).toHaveBeenCalledWith('tempTableNames');
+        });
+
+        it('should return a stored mode', () => {
+            mockLocalStorage.getItem.mockReturnValue('shorten');
+            expect(getTempTableNamePreference()).toBe('shorten');
+        });
+
+        it('should fall back to query names for an unknown stored value', () => {
+            mockLocalStorage.getItem.mockReturnValue('bogus');
+            expect(getTempTableNamePreference()).toBe('queryName');
+        });
+
+        it('should store a valid mode and ignore an invalid one', () => {
+            setTempTableNamePreference('doNotChange');
+            expect(mockLocalStorage.setItem).toHaveBeenCalledWith('tempTableNames', 'doNotChange');
+
+            mockLocalStorage.setItem.mockClear();
+            setTempTableNamePreference('bogus');
+            expect(mockLocalStorage.setItem).not.toHaveBeenCalled();
         });
     });
 

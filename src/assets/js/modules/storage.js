@@ -76,6 +76,27 @@ export function setExampleTextPreference(enabled) {
     setStoredValue('exampleText', enabled.toString());
 }
 
+const tempTableNameModeValues = ['queryName', 'shorten', 'doNotChange'];
+
+/**
+ * Gets how temp table names are displayed
+ * @returns {string} 'queryName' (default), 'shorten' or 'doNotChange'
+ */
+export function getTempTableNamePreference() {
+    const value = getStoredValue('tempTableNames', 'queryName');
+    return tempTableNameModeValues.includes(value) ? value : 'queryName';
+}
+
+/**
+ * Sets how temp table names are displayed
+ * @param {string} mode - 'queryName', 'shorten' or 'doNotChange'
+ */
+export function setTempTableNamePreference(mode) {
+    if (tempTableNameModeValues.includes(mode)) {
+        setStoredValue('tempTableNames', mode);
+    }
+}
+
 /**
  * Clears all stored preferences
  */

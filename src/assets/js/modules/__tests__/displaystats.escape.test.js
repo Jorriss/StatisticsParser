@@ -9,9 +9,9 @@ describe('displayParsedData HTML escaping', () => {
         document.body.innerHTML = '<div id="result"></div>';
     });
 
-    function render(tableName) {
+    function render(tableName, mode) {
         const line = `Table '${tableName}'. Scan count 1, logical reads 2, physical reads 0, read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob read-ahead reads 0.`;
-        displayParsedData(parseData(line, langEn), false, langEn);
+        displayParsedData(parseData(line, langEn), false, langEn, mode);
     }
 
     function tableCells() {
@@ -35,11 +35,16 @@ describe('displayParsedData HTML escaping', () => {
         expect(tableCells().map(td => td.textContent)).toContain(name);
     });
 
-    it('should escape shortened temp table names too', () => {
+    it('should escape formatted temp table names too', () => {
         const name = `#<b>Temp</b>${'_'.repeat(108)}0000000E8D92`;
-        render(name);
 
+        render(name);
         expect(document.querySelectorAll('#result b').length).toBe(0);
-        expect(tableCells().map(td => td.textContent)).toContain('#<b>Temp</b>___...___0000000E8D92');
+        expect(tableCells().map(td => td.textContent)).toContain('#<b>Temp</b>');
+
+        document.body.innerHTML = '<div id="result"></div>';
+        render(name, 'shorten');
+        expect(document.querySelectorAll('#result b').length).toBe(0);
+        expect(tableCells().map(td => td.textContent)).toContain('#<b>Temp</b>__…__0000000E8D92');
     });
 });

@@ -56,18 +56,40 @@ function formatExtendedTimestamp(text, locale = 'en') {
     }
 }
 
-// SQL Server pads local temp table names with underscores and adds a
-// 12 character hex suffix, e.g. '#Dealers_____..._____0000000E8D92'.
-// Collapse the padding so the name fits in the table.
-const tempTablePaddingRegex = /^(#.+?)_{10,}([0-9A-Fa-f]{12})$/;
+// How temp table names are shown. These match the Temp Table Names option in
+// the Statistics Parser SSMS extension (BrentOzarULTD/StatisticsParserExtension).
+export const tempTableNameModes = {
+    QueryName: 'queryName',     // '#Dealers' (default)
+    Shorten: 'shorten',         // '#Dealers__…__0000000E8D92'
+    DoNotChange: 'doNotChange'  // the raw name
+};
 
-function shortenTableName(name) {
-    if (typeof name !== 'string') {
+// SQL Server pads local temp table names with underscores up to 128
+// characters and adds a 12 character hex suffix, e.g.
+// '#Dealers_____..._____0000000E8D92'.
+const tempTableGeneratedSuffixRegex = /_+[0-9A-Fa-f]{12}$/;
+const longUnderscoreRunRegex = /_{7,}/g;
+
+function isLocalTempTable(name) {
+    return name.startsWith('#') && !name.startsWith('##');
+}
+
+// Returns the table name as it should be displayed for the given mode
+function formatTableName(name, mode = tempTableNameModes.QueryName) {
+    if (typeof name !== 'string' || !name.startsWith('#')) {
         return name;
     }
 
-    const match = name.match(tempTablePaddingRegex);
-    return match ? `${match[1]}___...___${match[2]}` : name;
+    switch (mode) {
+        case tempTableNameModes.Shorten:
+            return name.replace(longUnderscoreRunRegex, '__…__');
+        case tempTableNameModes.DoNotChange:
+            return name;
+        case tempTableNameModes.QueryName:
+        default:
+            // Global (##) temp tables are not padded by SQL Server
+            return isLocalTempTable(name) ? name.replace(tempTableGeneratedSuffixRegex, '') : name;
+    }
 }
 
 // DataTables writes rendered cell values with innerHTML, so text that comes
@@ -85,15 +107,17 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
-function renderTableName(data, type) {
-    if (type === 'display') {
-        return escapeHtml(shortenTableName(data));
-    }
-    if (type === 'filter') {
-        return escapeHtml(data);
-    }
-    // Sorting and type detection use the full, unescaped name
-    return data;
+function createTableNameRenderer(mode) {
+    return (data, type) => {
+        if (type === 'display') {
+            return escapeHtml(formatTableName(data, mode));
+        }
+        if (type === 'filter') {
+            return escapeHtml(data);
+        }
+        // Sorting and type detection use the full, unescaped name
+        return data;
+    };
 }
 
 function createDataTable(tableid, data, columns, showScrollbar = false) {
@@ -117,7 +141,7 @@ function displayInfo(text) {
     return lineOutput;
 }
 
-function displayIOTableColumns(columns, showRowNumber, lang) {
+function displayIOTableColumns(columns, showRowNumber, lang, tempTableNameMode = tempTableNameModes.QueryName) {
     let displayColumns = [];
 
     if (showRowNumber) {
@@ -139,11 +163,13 @@ function displayIOTableColumns(columns, showRowNumber, lang) {
                         data: 'table',
                         title: lang.headertable,
                         className: 'statsio-column',
-                        // Shorten and escape only what is shown; sorting uses the full name
-                        render: renderTableName,
+                        // Format and escape only what is shown; sorting uses the full name
+                        render: createTableNameRenderer(tempTableNameMode),
                         createdCell: (td, cellData) => {
-                            if (shortenTableName(cellData) !== cellData) {
+                            // Keep the full name for the tooltip and for Copy Result
+                            if (formatTableName(cellData, tempTableNameMode) !== cellData) {
                                 td.title = cellData;
+                                td.dataset.fullName = cellData;
                             }
                         },
                         orderable: true
@@ -689,7 +715,7 @@ function displayTimeTotalTable(executiondata, compiledata, lang) {
     return table;
 }
 
-export function displayParsedData(parsedData, showScrollbar, lang) {
+export function displayParsedData(parsedData, showScrollbar, lang, tempTableNameMode = tempTableNameModes.QueryName) {
     let outputElement = document.getElementById('result');
 
     for (let i = 0; i < parsedData.data.length; i++) {
@@ -697,7 +723,7 @@ export function displayParsedData(parsedData, showScrollbar, lang) {
 
         switch (rowData.rowtype) {
             case rowEnum.IO:
-                let columns = displayIOTableColumns(rowData.columns, true, lang);
+                let columns = displayIOTableColumns(rowData.columns, true, lang, tempTableNameMode);
                 let table = displayIOTable(rowData, columns, lang);
                 outputElement.appendChild(table);
                 createDataTable(rowData.tableid, rowData.data, columns, showScrollbar);
@@ -729,7 +755,7 @@ export function displayParsedData(parsedData, showScrollbar, lang) {
     outputElement.appendChild(displayTotalsHeader(lang));
 
     if (parsedData.tablecount > 0) { 
-        let totalsColumns = displayIOTableColumns(parsedData.total.iototal.columns, false, lang);
+        let totalsColumns = displayIOTableColumns(parsedData.total.iototal.columns, false, lang, tempTableNameMode);
         outputElement.appendChild(displayIOTotalTable(parsedData.total.iototal, totalsColumns, lang));
         outputElement.appendChild(document.createElement('br'));
         createDataTable(parsedData.total.iototal.tableid, parsedData.total.iototal.data, totalsColumns, showScrollbar);
@@ -739,6 +765,6 @@ export function displayParsedData(parsedData, showScrollbar, lang) {
 
 // Export internal functions for testing
 export const __test__ = {
-    shortenTableName,
+    formatTableName,
     displayIOTableColumns
 }; 

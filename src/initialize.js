@@ -11,8 +11,15 @@ import {
     clearResult,
     clearResultElement,
     includeExample,
-    toggleCheckmark
+    toggleCheckmark,
+    getCopyTarget,
+    restoreCopyTarget,
+    updateTempTableNameChecks
 } from './assets/js/modules/ui.js';
+import {
+    getTempTableNamePreference,
+    setTempTableNamePreference
+} from './assets/js/modules/storage.js';
 
 export async function initalizeDocument() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -37,10 +44,12 @@ export async function initalizeDocument() {
         scrollbarOptionCheck.style.display = '';
     }
 
-    // Initialize clipboard.js
-    const clipboard = new ClipboardJS('#copyResultButton');
+    // Initialize clipboard.js. The copy target swaps shortened temp table
+    // names for their full names, so the clipboard always gets the full names.
+    const clipboard = new ClipboardJS('#copyResultButton', { target: getCopyTarget });
 
     clipboard.on('success', function (e) {
+        restoreCopyTarget();
         const button = e.trigger;
         const originalText = button.innerHTML;
         button.innerHTML = window.langText.buttoncopyresultmessage;
@@ -53,6 +62,7 @@ export async function initalizeDocument() {
     });
 
     clipboard.on('error', function (e) {
+        restoreCopyTarget();
         console.error('Failed to copy text: ', e.action);
     });
 
@@ -82,7 +92,7 @@ export async function initalizeDocument() {
 
         clearResultElement(document.getElementById("result"), lang);
         const parsedData = parseData(iotext, lang);
-        displayParsedData(parsedData, showScrollbar, lang);
+        displayParsedData(parsedData, showScrollbar, lang, getTempTableNamePreference());
 
         if (lang.buttonclearresult) {
             document.getElementById("clearButton").innerHTML = lang.buttonclearresult;
@@ -108,6 +118,22 @@ export async function initalizeDocument() {
         e.preventDefault();
         toggleCheckmark(scrollbarOptionCheck, 'tableScrollbar');
     };
+
+    // Temp table names option
+    updateTempTableNameChecks(getTempTableNamePreference());
+
+    document.querySelectorAll('[data-temp-table-names]').forEach(element => {
+        element.onclick = function (e) {
+            e.preventDefault();
+            setTempTableNamePreference(this.dataset.tempTableNames);
+            updateTempTableNameChecks(getTempTableNamePreference());
+
+            // Redraw results that are already showing
+            if (document.getElementById('result').children.length > 0) {
+                document.getElementById('parseButton').click();
+            }
+        };
+    });
 
     document.querySelectorAll('[data-lang]').forEach(element => {
         element.onclick = async function (e) {
