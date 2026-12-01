@@ -85,6 +85,8 @@
     "headersegmentreads": "Leituras de Segmento",
     "headersegmentskipped": "Segmentos Ignorados",
     "totals": "Totais:",
+    "total": "Total",
+    "summaryrownotadded": "Linha de resumo detectada. A linha não foi adicionada ao total.",
     "executiontime": "Tempos de Execução do SQL Server:",
     "compiletime": "Tempo de análise e compilação do SQL Server:",
     "cputime": "Tempo de CPU = ",
