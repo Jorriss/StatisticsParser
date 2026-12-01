@@ -1,5 +1,24 @@
 # StatisticsIOParser Version History #
 
+## Version 0.6.0 ##
+November 30, 2026
+
+- Security: Table names are now escaped before they are displayed. A table name containing HTML could previously run script, including from a link using the `?data=` parameter.
+- Security: Removed the CDN stylesheets from the About page. All styles are now bundled with the site.
+- Added Portuguese (Brazil) language support. Thanks to Ítalo Mesquita Vieira.
+- Added a "Temp Table Names" option to the options dropdown: Query names (default), Shorten names, or Do not change names. This matches the Statistics Parser SSMS extension. Thanks to Han Ming for the original temp table name shortening.
+- "Copy Result" now copies full table names, even when they are shortened on screen.
+- Fixed parsing of schema-qualified table names such as `[Graph].[PartitionLoad]`. Thanks to Han Ming.
+- The "Total" label and summary row message are now translated. Thanks to Han Ming.
+- Fixed the "Copied!" message showing "undefined" in Spanish and Italian.
+- Fixed broken links on the About page.
+- Package changes:
+  - Bootstrap updated to v5.3.9
+  - Bootstrap Icons updated to v1.13.2
+  - DataTables updated to v2.3.8
+  - datatables.net-dt removed (the Bootstrap 5 styling package is used instead)
+  - Vite updated to v8.4.0
+
 ## Version 0.5.0 ##
 June 1, 2025
 
