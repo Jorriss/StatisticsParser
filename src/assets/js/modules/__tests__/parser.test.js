@@ -150,6 +150,59 @@ describe('Parser Module', () => {
             expect(ioTable.total.scan).toBe(3);
             expect(ioTable.total.logical).toBe(76252);
         })
+
+        it('should number columnstore rows without counting the segment lines', () => {
+            // SQL Server 2022 output for a join of three columnstore tables
+            const input = [
+                `Table 'Mixed'. Scan count 2, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 99, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.`,
+                `Table 'Mixed'. Segment reads 1, segment skipped 0.`,
+                `Table 'CompCS'. Scan count 1, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 99, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.`,
+                `Table 'CompCS'. Segment reads 1, segment skipped 0.`,
+                `Table 'RS'. Scan count 2, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 2, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.`,
+                `Table 'RS'. Segment reads 1, segment skipped 0.`
+            ].join('\n');
+
+            const result = parseData(input, getLanguageFile('en'));
+            const ioTable = result.data[0];
+
+            expect(ioTable.data.map(row => row.table)).toEqual(['Mixed', 'CompCS', 'RS']);
+            expect(ioTable.data.map(row => row.rownumber)).toEqual([1, 2, 3]);
+            expect(ioTable.data.map(row => row.segmentreads)).toEqual([1, 1, 1]);
+            expect(ioTable.total.segmentreads).toBe(3);
+        })
+
+        it('should fold a columnstore segment line with only skipped segments into its table row', () => {
+            const input = [
+                `Table 'SalesCS'. Scan count 1, logical reads 0, physical reads 0, read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob read-ahead reads 0.`,
+                `Table 'SalesCS'. Segment reads 0, segment skipped 12.`
+            ].join('\n');
+
+            const result = parseData(input, getLanguageFile('en'));
+            const ioTable = result.data[0];
+
+            expect(ioTable.data).toHaveLength(1);
+            expect(ioTable.data[0].segmentreads).toBe(0);
+            expect(ioTable.data[0].segmentskipped).toBe(12);
+        })
+
+        it('should keep a columnstore segment line without a matching table row', () => {
+            const input = [
+                `Table 'SalesCS'. Segment reads 4, segment skipped 1.`,
+                `Table 'OtherCS'. Scan count 1, logical reads 7, physical reads 0, read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob read-ahead reads 0.`,
+                `Table 'SalesCS'. Segment reads 2, segment skipped 3.`
+            ].join('\n');
+
+            const result = parseData(input, getLanguageFile('en'));
+            const ioTable = result.data[0];
+
+            expect(ioTable.data.map(row => row.table)).toEqual(['SalesCS', 'OtherCS', 'SalesCS']);
+            expect(ioTable.data.map(row => row.rownumber)).toEqual([1, 2, 3]);
+            expect(ioTable.data[1].segmentreads).toBe(0);
+            expect(ioTable.data[1].segmentskipped).toBe(0);
+            expect(ioTable.data[0].segmentreads).toBe(4);
+            expect(ioTable.data[2].segmentreads).toBe(2);
+            expect(ioTable.total.segmentreads).toBe(6);
+        })
     })
 
     // Helper functions
@@ -3489,7 +3542,7 @@ Table 'Orders'. Scan count 1, logical reads 12, physical reads 13, read-ahead re
                             },
                             {
                                 "rowtype": 1,
-                                "rownumber": 3,
+                                "rownumber": 2,
                                 "linenumber": 2,
                                 "table": "TradesColumnStore",
                                 "nostats": false,
@@ -3716,7 +3769,7 @@ Table 'Orders'. Scan count 1, logical reads 12, physical reads 13, read-ahead re
                             },
                             {
                                 "rowtype": 1,
-                                "rownumber": 3,
+                                "rownumber": 2,
                                 "linenumber": 14,
                                 "table": "Worktable",
                                 "nostats": false,

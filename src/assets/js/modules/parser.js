@@ -258,6 +258,14 @@ function determineIOColumns(line, lang) {
     };
 }
 
+function isSegmentLine(columns) {
+    // columns[0] is always the table name
+    const statColumns = columns.slice(1);
+    return statColumns.length > 0 && statColumns.every(column =>
+        column === columnIOEnum.SegmentReads || column === columnIOEnum.SegmentSkipped
+    );
+}
+
 function loadStatsIOInfo(linenumber, rownumber, columns, values, lang) {
     const stat = new StatsIOInfo(rownumber, linenumber);
 
@@ -540,17 +548,17 @@ function parseData(text, lang) {
                 values = lineData.values;
 
                 tableCount += 1;
-                rowNumber += 1;
-                rowData = loadStatsIOInfo(i, rowNumber, lineData.columns, values, lang);
+                rowData = loadStatsIOInfo(i, rowNumber + 1, lineData.columns, values, lang);
 
-                console.log(i);
-                console.log(rowData)
-
-                // If the row has segment reads or skipped, add the values to the last row in the current group
-                if (rowData.segmentreads > 0 || rowData.segmentskipped > 0) {
-                    currentGroupObj.data[currentGroupObj.data.length - 1].segmentreads = rowData.segmentreads;
-                    currentGroupObj.data[currentGroupObj.data.length - 1].segmentskipped = rowData.segmentskipped;
+                // Columnstore output adds a second line for the same table
+                // ("Table 'X'. Segment reads 38, segment skipped 4091.").
+                // Fold it into the previous row of that table so it doesn't use up a row number.
+                const previousRow = currentGroupObj.data[currentGroupObj.data.length - 1];
+                if (isSegmentLine(lineData.columns) && previousRow && previousRow.table === rowData.table) {
+                    previousRow.segmentreads = rowData.segmentreads;
+                    previousRow.segmentskipped = rowData.segmentskipped;
                 } else {
+                    rowNumber += 1;
                     currentGroupObj.data.push(rowData);
                 }
 
