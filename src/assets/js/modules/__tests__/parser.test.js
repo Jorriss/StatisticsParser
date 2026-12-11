@@ -21,6 +21,51 @@ describe('Parser Module', () => {
             expect(data.expected).toEqual(result)
         })
 
+        it('should not throw when the input ends right after a time header', () => {
+            const lang = getLanguageFile('en');
+            const tableLine = `Table 'Users'. Scan count 1, logical reads 7, physical reads 0, read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob read-ahead reads 0.`;
+
+            [lang.executiontime, lang.compiletime].forEach(header => {
+                [`${tableLine}\n${header}`, `${tableLine}\n ${header}\n`].forEach(input => {
+                    const result = parseData(input, lang);
+
+                    expect(result.tablecount).toBe(1);
+                    expect(result.data[0].data[0].logical).toBe(7);
+                    expect(result.data.some(row => row.rowtype === rowEnum.ExecutionTime || row.rowtype === rowEnum.CompileTime)).toBe(false);
+                    expect(result.total.executiontotal.cpu).toBe(0);
+                    expect(result.total.compiletotal.cpu).toBe(0);
+                });
+            });
+        })
+
+        it('should keep the line after a time header when it is not a CPU time line', () => {
+            const lang = getLanguageFile('en');
+            const input = [
+                ` ${lang.executiontime}`,
+                `Commands completed successfully.`,
+                ` ${lang.executiontime}`,
+                `   CPU time = 15 ms,  elapsed time = 20 ms.`
+            ].join('\n');
+
+            const result = parseData(input, lang);
+
+            expect(result.data.map(row => row.rowtype)).toEqual([rowEnum.Info, rowEnum.ExecutionTime]);
+            expect(result.data[0].text).toBe('Commands completed successfully.');
+            expect(result.data[1].cpu).toBe(15);
+            expect(result.data[1].elapsed).toBe(20);
+            expect(result.data[1].linenumber).toBe(3);
+        })
+
+        it('should not add an empty error line when the input ends with a Msg line', () => {
+            const input = `Msg 208, Level 16, State 1, Line 1`;
+
+            const result = parseData(input, getLanguageFile('en'));
+
+            expect(result.data).toEqual([
+                { rowtype: rowEnum.Error, linenumber: 0, text: 'Msg 208, Level 16, State 1, Line 1' }
+            ]);
+        })
+
         it('should parse the sample output correctly for each language', () => {
             const languages = ['es'] // ['en', 'es', 'it']
             const expecteddata = getTestData_SampleOutput();
